@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#183b2a">
+  <title>Apple Forest Pi Coin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">🍎</span><span>Apple Forest</span></div>
+      <div class="wallet"><span class="coin-mark">π</span><strong id="coinBalance">0.0000</strong></div>
+    </header>
+
+    <section class="dashboard">
+      <article class="orchard-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">My Orchard</p>
+            <h1 id="treeName">Apple Tree</h1>
+          </div>
+          <span class="stage-badge" id="stageBadge">Seed</span>
+        </div>
+
+        <div class="tree-stage" id="treeStage" aria-label="Apple tree growth status">
+          <div class="sun"><span></span></div>
+          <div class="cloud cloud-a"></div>
+          <div class="cloud cloud-b"></div>
+          <div class="hill hill-back"></div>
+          <div class="hill hill-front"></div>
+          <div class="tree" id="tree">
+            <div class="trunk"></div>
+            <div class="crown crown-back"></div>
+            <div class="crown crown-main"></div>
+            <div class="apples" id="apples"></div>
+          </div>
+        </div>
+
+        <div class="growth-block">
+          <div class="growth-label"><span>Next Growth Stage</span><strong id="growthText">0 / 400</strong></div>
+          <div class="progress-track"><div class="progress-fill" id="growthBar"></div></div>
+        </div>
+
+        <div class="resources">
+          <div class="resource"><span class="resource-icon rain">💧</span><span><small>Rain</small><strong id="rainCount">0</strong></span></div>
+          <div class="resource"><span class="resource-icon sun">☀️</span><span><small>Sunlight</small><strong id="sunCount">0</strong></span></div>
+          <div class="resource"><span class="resource-icon fertilizer">🌱</span><span><small>Fertilizer</small><strong id="fertCount">0</strong></span></div>
+        </div>
+      </article>
+
+      <aside class="side-column">
+        <article class="slot-card">
+          <div class="panel-heading compact">
+            <div><p class="eyebrow">Daily Reward</p><h2>Resource Slot</h2></div>
+            <span class="ticket-count">Tickets <strong id="ticketCount">1</strong></span>
+          </div>
+          <div class="slot-machine">
+            <div class="slot-window" id="slotWindow">
+              <span id="slotItem">❔</span>
+              <span id="slotName">Slot</span>
+            </div>
+            <button class="spin-button" id="spinButton"><span>▶</span> Watch Ad & Spin</button>
+          </div>
+        </article>
+
+        <article class="pool-card">
+          <div class="pool-head">
+            <div><p class="eyebrow">Pi Coin Pool</p><h2 id="poolMonth">This Month</h2></div>
+            <span class="pool-live">Counting</span>
+          </div>
+          <div class="pool-value">
+            <span>Estimated Distribution</span>
+            <strong id="poolAmount">0.00 π</strong>
+          </div>
+          <div class="pool-details">
+            <div><span>Ad Revenue</span><strong id="adRevenue">$0</strong></div>
+            <div><span>Pool Ratio</span><strong id="poolRatio">50%</strong></div>
+            <div><span>My Share</span><strong id="myShare">0.0000%</strong></div>
+          </div>
+        </article>
+      </aside>
+    </section>
+
+    <section class="actions">
+      <button id="depositButton">Deposit</button>
+      <button id="withdrawButton">Withdraw</button>
+      <button id="simulateRevenueButton" class="secondary">Add Ad Revenue</button>
+    </section>
+
+    <section class="activity-card">
+      <div class="panel-heading compact"><div><p class="eyebrow">Recent History</p><h2>My Activity</h2></div></div>
+      <div id="activityList" class="activity-list"></div>
+    </section>
+  </main>
+
+  <dialog id="adDialog">
+    <div class="ad-preview">
+      <button class="ad-close" id="closeAd" aria-label="Close">×</button>
+      <div class="ad-content">
+        <span class="ad-badge">Ad Demo</span>
+        <div class="ad-visual">🍎</div>
+        <h2>A Story Growing in Apple Forest</h2>
+        <p id="adCountdown">Watch ad: 3 seconds</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="walletDialog">
+    <form method="dialog" id="walletForm">
+      <div class="dialog-head"><h2 id="walletTitle">Deposit</h2><button value="cancel" aria-label="Close">×</button></div>
+      <label>Amount (π)</label>
+      <input id="walletAmount" type="number" min="0.0001" step="0.0001" value="1" required>
+      <p class="fee-line">Fee 1% <strong id="feePreview">0.0100 π</strong></p>
+      <button class="confirm-button" id="walletConfirm" value="default">Confirm</button>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
