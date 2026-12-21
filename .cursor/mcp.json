@@ -1,7 +1,6 @@
 {
-  "servers": {
+  "mcpServers": {
     "pi-developers": {
-      "type": "http",
       "url": "https://developers.minepi.com/mcp"
     }
   }
