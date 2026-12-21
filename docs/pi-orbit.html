@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090d20">
+  <title>Pi Orbit — Stellar Rescue</title>
+  <link rel="stylesheet" href="pi-orbit.css">
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-orbit">π</span>
+        <div><strong>PI ORBIT</strong><small>Stellar Rescue</small></div>
+      </div>
+      <button id="piLogin" class="pi-login" type="button">Pi Login</button>
+      <button id="soundToggle" class="pi-login" type="button" aria-pressed="true">🔊 Sound ON</button>
+    </header>
+
+    <section class="hud" aria-label="게임 상태">
+      <div><small>Score</small><strong id="score">0</strong></div>
+      <div><small>Combo</small><strong id="combo">×1</strong></div>
+      <div><small>Time</small><strong id="timer">45.0</strong></div>
+      <div><small>Best</small><strong id="highScore">0</strong></div>
+      <div><small>Lives</small><strong id="lives">3</strong></div>
+    </section>
+    <section id="powerStatus" class="status-panel" aria-live="polite" hidden>
+      <strong>Active boosts</strong><span id="powerText">None</span>
+    </section>
+    <section class="challenges" aria-label="Mission challenges">
+      <div class="challenge-head"><strong>⚡ Mission Challenges</strong><span>Complete all 3 for a score bonus</span></div>
+      <div class="challenge-grid">
+        <div id="challenge1" class="challenge"><small>Stardust</small><strong>0 / 12</strong></div>
+        <div id="challenge2" class="challenge"><small>Hunter</small><strong>0 / 10</strong></div>
+        <div id="challenge3" class="challenge"><small>Untouchable</small><strong>0 / 20s</strong></div>
+      </div>
+    </section>
+
+    <section class="playfield-wrap">
+      <canvas id="game" width="900" height="560" aria-label="Pi Orbit 게임 화면"></canvas>
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">Global Arcade Demo</p>
+          <h1 id="overlayTitle">Ride the Nebula. Defy the Void.</h1>
+          <p id="overlayText">Move with mouse/touch or arrow keys. Click/tap or press Space to fire. Survive 45 seconds and complete strange mission challenges.</p>
+          <button id="startButton" class="start-button" type="button">Start Mission</button>
+          <button id="adReviveButton" class="start-button" type="button" hidden>Watch Ad & Restart</button>
+          <p class="controls">PC: Arrow keys/WASD · Mouse move · Click/Space to fire<br>Mobile: Drag to move · Touch to fire</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button id="shieldButton" class="secondary" type="button">π Shield Demo (0.01π)</button>
+      <button id="howButton" class="secondary" type="button">Pi Integration</button>
+    </section>
+
+    <section id="statusPanel" class="status-panel" aria-live="polite">
+      <strong>Pi Status</strong>
+      <span id="piStatus">Checking browser environment...</span>
+    </section>
+
+    <dialog id="infoDialog">
+      <button id="closeDialog" class="dialog-close" type="button" aria-label="닫기">×</button>
+      <h2>Pi Mainnet Integration Guide</h2>
+      <p>This demo can be played without login. Pi login and payments work in Pi Browser or an approved app environment.</p>
+      <ul>
+        <li>Register the app and set its URL in the Pi Developer Portal.</li>
+        <li>Initialize the SDK with <code>Pi.init({ version: "2.0", sandbox: false })</code>.</li>
+        <li>Payments require server-side approval and completion endpoints; never finalize payment only in the frontend.</li>
+        <li>The payment control is an integration demo and does not complete a real payment without server callbacks.</li>
+      </ul>
+      <p class="warning">Scores and rewards are virtual; this demo does not promise Pi value or coin payouts.</p>
+    </dialog>
+  </main>
+  <script src="pi-orbit.js"></script>
+</body>
+</html>
