@@ -1128,6 +1128,27 @@
     keys[event.key.toLowerCase()] = false;
   });
 
+  document.querySelectorAll("[data-control]").forEach(function (button) {
+    const control = button.dataset.control;
+    function press(event) {
+      event.preventPreventDefault?.();
+      event.preventDefault();
+      keys[control] = true;
+      if (control === " ") firing = true;
+      button.classList.add("active");
+    }
+    function release(event) {
+      event?.preventDefault();
+      keys[control] = false;
+      if (control === " ") firing = false;
+      button.classList.remove("active");
+    }
+    button.addEventListener("pointerdown", press);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("pointerleave", release);
+  });
+
   function pointerMove(event) {
     const rect = canvas.getBoundingClientRect();
     const source = event.touches ? event.touches[0] : event;
@@ -1142,6 +1163,18 @@
   canvas.addEventListener("touchstart", function (event) { firing = true; pointerMove(event); }, { passive: true });
   canvas.addEventListener("touchend", function () { firing = false; });
 
+  async function callPaymentServer(action, paymentId, body) {
+    const apiBase = (window.PI_ORBIT_API_BASE || "").replace(/\/$/, "");
+    const response = await fetch(apiBase + "/api/payments/" + encodeURIComponent(paymentId) + "/" + action, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {})
+    });
+    const data = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(data.error || "Payment server rejected the request (" + response.status + ")");
+    return data;
+  }
+
   document.querySelector("#shieldButton").addEventListener("click", function () {
     if (!piInitialized) {
       setStatus("결제 SDK를 사용할 수 없습니다. Pi Browser에서 앱을 열거나 ?sandbox=true로 샌드박스 테스트를 확인하세요.");
@@ -1153,11 +1186,23 @@
         memo: "Pi Orbit shield demo",
         metadata: { game: "pi-orbit", item: "shield-demo" }
       }, {
-        onReadyForServerApproval: function (paymentId) {
-          setStatus("결제 승인 요청 대기 중. 서버 승인 엔드포인트가 필요합니다: " + paymentId);
+        onReadyForServerApproval: async function (paymentId) {
+          setStatus("결제 서버 승인 요청 중: " + paymentId);
+          try {
+            await callPaymentServer("approve", paymentId);
+            setStatus("결제가 서버에서 승인되었습니다: " + paymentId);
+          } catch (error) {
+            setStatus("결제 승인 실패: " + error.message);
+          }
         },
-        onReadyForServerCompletion: function (paymentId, txid) {
-          setStatus("결제 체인 확인 대기 중. 서버 완료 엔드포인트가 필요합니다: " + paymentId + " / " + txid);
+        onReadyForServerCompletion: async function (paymentId, txid) {
+          setStatus("결제 완료 확인 중: " + paymentId);
+          try {
+            await callPaymentServer("complete", paymentId, { txid: txid });
+            setStatus("결제가 완료되었습니다. Shield Demo가 활성화됩니다.");
+          } catch (error) {
+            setStatus("결제 완료 실패: " + error.message);
+          }
         },
         onCancel: function (paymentId) {
           setStatus("결제가 취소되었습니다: " + paymentId);
