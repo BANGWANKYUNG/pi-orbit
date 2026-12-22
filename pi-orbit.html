@@ -1,106 +1,405 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#090d20">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Pi Orbit">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon-192.png" type="image/png">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <title>Pi Orbit — Stellar Rescue</title>
-  <link rel="stylesheet" href="pi-orbit.css">
-  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
-  <script>window.PI_ORBIT_API_BASE = "https://pi-orbit.netlify.app";</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Orbit Hopper</title>
+<meta name="description" content="A one-tap space arcade game. Hop from planet to planet!">
+<meta name="theme-color" content="#071426">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#030a14;overscroll-behavior:none;
+  font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#fff;
+  -webkit-user-select:none;user-select:none}
+#game{position:fixed;top:0;left:50%;transform:translateX(-50%);display:block;touch-action:none}
+#panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));background:rgba(3,10,20,.55)}
+#panel.hide{display:none}
+.card{width:100%;max-width:320px;max-height:100%;overflow:auto;background:#0e2036;border:1px solid #27607a;border-radius:20px;padding:20px;text-align:center}
+h1{font-size:28px;color:#4de8d0;letter-spacing:1px}
+p{font-size:14px;line-height:1.6;color:#c5e4ee;margin-top:8px}
+button{font:inherit;color:#fff;border:0;border-radius:14px;cursor:pointer;touch-action:manipulation}
+#start{width:100%;margin-top:14px;padding:14px;font-size:19px;font-weight:800;background:#e8503f}
+#skins{display:flex;gap:8px;justify-content:center;margin-top:12px}
+#skins button{width:62px;padding:8px 2px;background:#163049;border:2px solid transparent;font-size:11px}
+#skins button.on{border-color:#ffc83d}
+#skins i{display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 4px}
+#mute{margin-top:10px;background:none;color:#8fc0d0;font-size:13px;padding:6px}
+</style>
 </head>
 <body>
-  <div class="stars" aria-hidden="true"></div>
-  <main class="game-shell">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-orbit">π</span>
-        <div><strong>PI ORBIT</strong><small>Stellar Rescue</small></div>
-      </div>
-      <button id="piLogin" class="pi-login" type="button">Pi Login</button>
-      <button id="soundToggle" class="pi-login" type="button" aria-pressed="true">🔊 Sound ON</button>
-    </header>
+<canvas id="game"></canvas>
+<div id="panel">
+  <div class="card">
+    <img id="logo" src="icon-192.png" alt="" width="84" height="84" style="border-radius:20px">
+    <h1 id="title">ORBIT HOPPER</h1>
+    <p id="user"></p>
+    <p id="info"><b>Tap</b> to jump to the next planet.<br>Aim for the center to score PERFECT!<br>3 in a row starts FEVER TIME</p>
+    <p id="mission"></p>
+    <div id="skins"></div>
+    <button id="start">START</button>
+    <button id="mute">🔊 Sound on</button>
+    <p><a href="privacy.html" style="color:#8fc0d0">Privacy Policy</a></p>
+  </div>
+</div>
+<script>
+"use strict";
+const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+const $ = id => document.getElementById(id);
+const W = 360, TAU = Math.PI * 2;
+let H = 640, scale = 1;
 
-    <section class="hud" aria-label="게임 상태">
-      <div><small>Score</small><strong id="score">0</strong></div>
-      <div><small>Combo</small><strong id="combo">×1</strong></div>
-      <div><small>Time</small><strong id="timer">45.0</strong></div>
-      <div><small>Best</small><strong id="highScore">0</strong></div>
-      <div><small>Lives</small><strong id="lives">3</strong></div>
-    </section>
-    <section id="powerStatus" class="status-panel" aria-live="polite" hidden>
-      <strong>Active boosts</strong><span id="powerText">None</span>
-    </section>
-    <section class="challenges" aria-label="Mission challenges">
-      <div class="challenge-head"><strong>⚡ Mission Challenges</strong><span>Complete all 3 for a score bonus</span></div>
-      <div class="challenge-grid">
-        <div id="challenge1" class="challenge"><small>Stardust</small><strong>0 / 12</strong></div>
-        <div id="challenge2" class="challenge"><small>Hunter</small><strong>0 / 10</strong></div>
-        <div id="challenge3" class="challenge"><small>Untouchable</small><strong>0 / 20s</strong></div>
-      </div>
-    </section>
+function resize(){
+  const vh = window.innerHeight, vw = Math.min(window.innerWidth, vh * 0.62);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.style.width = vw + "px"; cv.style.height = vh + "px";
+  cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+  scale = cv.width / W; H = cv.height / scale;
+}
+window.addEventListener("resize", resize); resize();
 
-    <section class="playfield-wrap">
-      <canvas id="game" width="900" height="560" aria-label="Pi Orbit 게임 화면"></canvas>
-      <div id="overlay" class="overlay">
-        <div class="overlay-card">
-          <p class="eyebrow">Global Arcade Demo</p>
-          <h1 id="overlayTitle">Ride the Nebula. Defy the Void.</h1>
-          <p id="overlayText">Move with mouse/touch or arrow keys. Click/tap or press Space to fire. Survive 45 seconds and complete strange mission challenges.</p>
-          <button id="startButton" class="start-button" type="button">Start Mission</button>
-          <button id="adReviveButton" class="start-button" type="button" hidden>Watch Ad & Restart</button>
-          <p class="controls">PC: Arrow keys/WASD · Mouse move · Click/Space to fire<br>Mobile: Drag to move · Touch to fire</p>
-        </div>
-      </div>
-    </section>
+// ---------- Save data (the game still works if storage is blocked) ----------
+const save = {best:0, bank:0, skin:0, mute:false, day:"", prog:0, done:false};
+try { Object.assign(save, JSON.parse(localStorage.getItem("orbithopper") || "{}")); } catch(e){}
+function persist(){ try { localStorage.setItem("orbithopper", JSON.stringify(save)); } catch(e){} }
 
-    <section class="mobile-controls" aria-label="Mobile controls">
-      <div class="dpad" aria-label="Movement controls">
-        <button type="button" data-control="ArrowUp" aria-label="Move up">▲</button>
-        <button type="button" data-control="ArrowLeft" aria-label="Move left">◀</button>
-        <button type="button" data-control="ArrowDown" aria-label="Move down">▼</button>
-        <button type="button" data-control="ArrowRight" aria-label="Move right">▶</button>
-      </div>
-      <button type="button" class="fire-control" data-control=" " aria-label="Fire">FIRE</button>
-    </section>
+const SKINS = [
+  {name:"Teal",  need:0,   suit:"#22c7a9"},
+  {name:"Coral", need:50,  suit:"#ff6b57"},
+  {name:"Sky",   need:150, suit:"#3da5f4"},
+  {name:"Lime",  need:400, suit:"#a4d93a"}
+];
+const MISSIONS = [
+  {key:"perfect", goal:8,  text:"Get 8 PERFECTs"},
+  {key:"coin",    goal:30, text:"Collect 30 stars"},
+  {key:"jump",    goal:40, text:"Land 40 jumps"}
+];
+const now = new Date();
+const today = now.getFullYear() + "-" + (now.getMonth()+1) + "-" + now.getDate();
+if (save.day !== today){ save.day = today; save.prog = 0; save.done = false; persist(); }
+const mission = MISSIONS[now.getDate() % MISSIONS.length];
 
-    <section class="actions">
-      <button id="shieldButton" class="secondary" type="button">π Shield Demo (0.01π)</button>
-      <button id="howButton" class="secondary" type="button">Pi Integration</button>
-    </section>
+// ---------- Sound ----------
+let audio = null;
+function beep(freq, dur, type){
+  if (save.mute || !audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type || "sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.12, audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+  o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+}
+function unlockAudio(){
+  try {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!audio && A) audio = new A();
+    if (audio && audio.state === "suspended") audio.resume();
+  } catch(e){}
+}
 
-    <section id="statusPanel" class="status-panel" aria-live="polite">
-      <strong>Pi Status</strong>
-      <span id="piStatus">Checking browser environment...</span>
-    </section>
+// ---------- State ----------
+let state = "menu", planets, coins, items, rocks, fx, p, cam, score, got, combo, shield, magnet, slow, fever, clock = 0, lockUntil = 0;
+const stars = Array.from({length:70}, () => ({x:Math.random()*W, y:Math.random()*1200, r:Math.random()*1.5+0.4, d:Math.random()*0.35+0.1}));
+const rand = (a,b) => a + Math.random()*(b-a);
 
-    <dialog id="infoDialog">
-      <button id="closeDialog" class="dialog-close" type="button" aria-label="닫기">×</button>
-      <h2>Pi Mainnet Integration Guide</h2>
-      <p>This demo can be played without login. Pi login and payments work in Pi Browser or an approved app environment.</p>
-      <ul>
-        <li>Register the app and set its URL in the Pi Developer Portal.</li>
-        <li>Initialize the SDK with <code>Pi.init({ version: "2.0", sandbox: false })</code>.</li>
-        <li>Payments require server-side approval and completion endpoints; never finalize payment only in the frontend.</li>
-        <li>The payment control is an integration demo and does not complete a real payment without server callbacks.</li>
-      </ul>
-      <p class="warning">Scores and rewards are virtual; this demo does not promise Pi value or coin payouts.</p>
-    </dialog>
-  </main>
-  <script src="pi-orbit.js"></script>
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", function () {
-        navigator.serviceWorker.register("./sw.js").catch(function () {});
-      });
+function makePlanet(prev, i){
+  let x = rand(70, W-70);
+  if (Math.abs(x - prev.x) < 60) x = prev.x < W/2 ? rand(220, W-70) : rand(70, 140);
+  const orbit = Math.max(40, 58 - i*0.5) + rand(-4,4);
+  const amp = i > 12 && Math.random() < 0.35 ? rand(25,55) : 0;
+  return {x, baseX:x, y:prev.y - rand(165,220), orbit, body:orbit*0.55, amp, t:rand(0,TAU), hue:rand(0,360), id:i};
+}
+function addNext(){
+  const prev = planets[planets.length-1], n = makePlanet(prev, prev.id+1);
+  planets.push(n);
+  for (let k=1;k<=3;k++){
+    const t = 0.25 + k*0.14;
+    coins.push({x:prev.x+(n.x-prev.x)*t, y:prev.y+(n.y-prev.y)*t, hit:false});
+  }
+  const mx = (prev.x+n.x)/2, my = (prev.y+n.y)/2;
+  if (n.id > 2 && Math.random() < 0.18){
+    items.push({x:mx+rand(-20,20), y:my, type:["shield","magnet","slow"][Math.floor(Math.random()*3)], hit:false});
+  } else if (n.id > 6 && Math.random() < Math.min(0.55, 0.2 + n.id*0.008)){
+    rocks.push({cx:mx, x:mx, y:my+rand(-10,10), r:11, amp:rand(60,110), t:rand(0,TAU), sp:rand(1.1,2), hit:false});
+  }
+}
+function reset(){
+  planets = [{x:W/2, baseX:W/2, y:0, orbit:58, body:32, amp:0, t:0, hue:260, id:0}];
+  coins = []; items = []; rocks = []; fx = [];
+  for (let i=0;i<4;i++) addNext();
+  p = {planet:planets[0], x:W/2+58, y:0, a:0, r:58, dir:1, vx:0, vy:0, flying:false, air:0, trail:[]};
+  cam = -H*0.72; score = 0; got = 0; combo = 0; shield = 0; magnet = 0; slow = 0; fever = 0;
+}
+reset();
+
+function say(text, x, y, color){ fx.push({text, x, y, color, life:1}); }
+function burst(x, y, color, n){
+  for (let i=0;i<n;i++){
+    const a = rand(0,TAU), s = rand(40,160);
+    fx.push({x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, color, life:rand(0.4,0.8)});
+  }
+}
+function progress(key, n){
+  if (mission.key !== key || save.done) return;
+  save.prog += n;
+  if (save.prog >= mission.goal){
+    save.done = true; save.bank += 30;
+    say("Mission complete! +30", W/2, cam + H*0.3, "#7dffb2"); beep(1200, 0.4, "triangle");
+    persist();
+  }
+}
+
+function jump(){
+  if (p.flying) return;
+  const speed = 540;
+  p.vx = -Math.sin(p.a) * p.dir * speed;
+  p.vy =  Math.cos(p.a) * p.dir * speed;
+  p.flying = true; p.air = 0;
+  beep(420, 0.12, "square");
+}
+function land(n){
+  const dx = p.x - n.x, dy = p.y - n.y, sp = Math.hypot(p.vx, p.vy);
+  const cross = dx*p.vy - dy*p.vx;
+  const miss = Math.abs(cross)/sp;      // how close the flight path passes to the center
+  p.planet = n; p.flying = false;
+  p.a = Math.atan2(dy, dx); p.r = Math.hypot(dx, dy); p.dir = cross >= 0 ? 1 : -1;
+  const gain = n.id - score;
+  if (gain > 0){
+    score = n.id; progress("jump", gain);
+    if (miss < 14){
+      combo++; progress("perfect", 1);
+      const bonus = Math.min(combo, 5);
+      got += bonus; save.bank += bonus; progress("coin", bonus);
+      say("PERFECT x" + combo + "  +" + bonus, n.x, n.y - n.orbit - 14, "#ffc83d");
+      beep(660 + bonus*90, 0.18, "triangle");
+      if (combo % 3 === 0){ fever = 6; say("FEVER! Stars x2", W/2, cam + H*0.25, "#ff6ad5"); }
+    } else { combo = 0; beep(520, 0.1); }
+  }
+  burst(p.x, p.y, "#c5e4ee", 8);
+  while (planets[planets.length-1].id < n.id + 4) addNext();
+  const floor = n.y + H;
+  planets = planets.filter(q => q.y < floor); coins = coins.filter(q => q.y < floor);
+  items = items.filter(q => q.y < floor); rocks = rocks.filter(q => q.y < floor);
+}
+function hurt(){
+  if (shield > 0){
+    shield = 0; combo = 0;
+    const q = p.planet;
+    p.flying = false; p.r = q.orbit; p.a = -Math.PI/2; p.x = q.x; p.y = q.y - q.orbit; p.trail = [];
+    say("Shield saved you!", q.x, q.y - q.orbit - 14, "#6ad8ff"); beep(300, 0.3, "sawtooth");
+    return;
+  }
+  state = "over"; burst(p.x, p.y, "#ff6a6a", 24); beep(130, 0.5, "sawtooth");
+  const record = score > save.best;
+  if (record) save.best = score;
+  persist();
+  setTimeout(() => showPanel(record), 500);
+}
+
+function update(dt){
+  clock += dt;
+  for (const f of fx){
+    f.life -= dt;
+    if (f.text) f.y -= 30*dt; else { f.x += f.vx*dt; f.y += f.vy*dt; }
+  }
+  fx = fx.filter(f => f.life > 0);
+  if (state !== "play") return;
+
+  magnet = Math.max(0, magnet-dt); slow = Math.max(0, slow-dt); fever = Math.max(0, fever-dt);
+  const pace = slow > 0 ? 0.55 : 1;
+  for (const q of planets) if (q.amp){ q.t += dt*pace; q.x = Math.max(55, Math.min(W-55, q.baseX + Math.sin(q.t)*q.amp)); }
+  for (const r of rocks){ r.t += dt*r.sp*pace; r.x = r.cx + Math.sin(r.t)*r.amp; }
+
+  if (p.flying){
+    p.air += dt;
+    p.x += p.vx*dt*pace; p.y += p.vy*dt*pace;
+    if (p.x < 10){ p.x = 10; p.vx = Math.abs(p.vx); }
+    if (p.x > W-10){ p.x = W-10; p.vx = -Math.abs(p.vx); }
+    for (const q of planets){
+      if (q !== p.planet && Math.hypot(p.x-q.x, p.y-q.y) <= q.orbit + 6){ land(q); break; }
     }
-  </script>
+    if (p.flying && (p.y > cam+H+30 || p.y < cam-200 || p.air > 2.5/pace)) hurt();
+  } else {
+    const q = p.planet, w = Math.min(4.6, 2.7 + score*0.04) * pace;
+    p.a += w*p.dir*dt;
+    p.r += (q.orbit - p.r) * Math.min(1, dt*8);
+    p.x = q.x + Math.cos(p.a)*p.r; p.y = q.y + Math.sin(p.a)*p.r;
+  }
+  if (state !== "play") return;
+
+  p.trail.push({x:p.x, y:p.y}); if (p.trail.length > 14) p.trail.shift();
+
+  for (const c of coins){
+    if (c.hit) continue;
+    let d = Math.hypot(p.x-c.x, p.y-c.y);
+    if (magnet > 0 && d < 120){ c.x += (p.x-c.x)*Math.min(1,dt*9); c.y += (p.y-c.y)*Math.min(1,dt*9); }
+    if (d < 20){
+      c.hit = true;
+      const v = fever > 0 ? 2 : 1;
+      got += v; save.bank += v; progress("coin", v); beep(880, 0.07);
+    }
+  }
+  for (const it of items){
+    if (it.hit || Math.hypot(p.x-it.x, p.y-it.y) > 26) continue;
+    it.hit = true;
+    if (it.type === "shield"){ shield = 1; say("Shield!", it.x, it.y, "#6ad8ff"); }
+    if (it.type === "magnet"){ magnet = 8; say("Magnet 8s", it.x, it.y, "#ff8a5c"); }
+    if (it.type === "slow"){ slow = 6; say("Slow-mo 6s", it.x, it.y, "#7dffb2"); }
+    beep(990, 0.25, "triangle");
+  }
+  for (const r of rocks){
+    if (!r.hit && p.flying && Math.hypot(p.x-r.x, p.y-r.y) < r.r + 9){ r.hit = true; burst(r.x, r.y, "#b98a6a", 10); hurt(); break; }
+  }
+  if (state === "play") cam += (p.planet.y - H*0.72 - cam) * Math.min(1, dt*5);
+}
+
+// ---------- Drawing ----------
+function circle(x, y, r, color){ ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+function label(t, x, y, size, color, align){
+  ctx.fillStyle = color; ctx.font = "800 " + size + "px system-ui,sans-serif";
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle"; ctx.fillText(t, x, y);
+}
+
+// Hero: a tiny astronaut with a star antenna
+function hero(x, y, angle, flying){
+  const suit = SKINS[save.skin].suit;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+  if (flying){
+    ctx.fillStyle = "#ff9f43"; ctx.beginPath();
+    ctx.moveTo(-6, 11); ctx.lineTo(0, 24 + Math.random()*9); ctx.lineTo(6, 11); ctx.fill();
+  }
+  circle(-10, 6, 5, "#d9d4f5"); circle(10, 6, 5, "#d9d4f5");       // hands
+  circle(0, 8, 9, suit);                                           // body
+  circle(0, -5, 13, "#fff");                                       // helmet
+  circle(0, -4, 9.5, "#1b1640");                                   // visor
+  if (clock % 3 > 0.12){                                           // blink
+    circle(-4, -5, 2.4, "#7ef9ff"); circle(4, -5, 2.4, "#7ef9ff");
+  } else {
+    ctx.fillStyle = "#7ef9ff"; ctx.fillRect(-6.5, -5.5, 5, 1.2); ctx.fillRect(1.5, -5.5, 5, 1.2);
+  }
+  circle(-7, 0, 1.8, "#ff7fb0"); circle(7, 0, 1.8, "#ff7fb0");     // cheeks
+  ctx.fillStyle = "#c5e4ee"; ctx.fillRect(-0.8, -22, 1.6, 5);
+  label("★", 0, -25, 12, "#ffc83d");
+  ctx.restore();
+}
+
+function draw(){
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  const zone = Math.floor((score || 0) / 10);
+  const hue = (212 + zone*55) % 360;
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "hsl(" + hue + ",55%,8%)"); bg.addColorStop(1, "hsl(" + ((hue+40)%360) + ",55%,18%)");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (const s of stars){
+    const y = (((s.y - cam*s.d) % 1200) + 1200) % 1200;
+    if (y < H) circle(s.x, y, s.r, "rgba(255,255,255,.6)");
+  }
+
+  ctx.save(); ctx.translate(0, -cam);
+  for (const q of planets){
+    ctx.setLineDash([4, 7]); ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(q.x, q.y, q.orbit, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    circle(q.x, q.y, q.body, "hsl(" + q.hue + ",65%,55%)");
+    circle(q.x - q.body*0.3, q.y - q.body*0.3, q.body*0.35, "rgba(255,255,255,.22)");
+    circle(q.x, q.y, 3, "#fff");                                   // PERFECT target
+  }
+  for (const c of coins) if (!c.hit){ circle(c.x, c.y, 8, "#ffc83d"); label("★", c.x, c.y, 11, "#5a3b00"); }
+  const ICON = {shield:["#6ad8ff","🛡"], magnet:["#ff8a5c","🧲"], slow:["#7dffb2","⏳"]};
+  for (const it of items) if (!it.hit){ circle(it.x, it.y, 15, ICON[it.type][0]); label(ICON[it.type][1], it.x, it.y+1, 16, "#000"); }
+  for (const r of rocks) if (!r.hit){ circle(r.x, r.y, r.r, "#9b6b52"); circle(r.x-3, r.y-2, 3, "#6d4636"); circle(r.x+4, r.y+4, 2, "#6d4636"); }
+
+  if (state !== "over"){
+    p.trail.forEach((t, i) => circle(t.x, t.y, 1 + i*0.3, fever > 0 ? "hsla(" + (i*26 + clock*300)%360 + ",95%,65%,.6)" : "rgba(160,140,255,.35)"));
+    if (!p.flying && state === "play"){                            // aim guide: longer at the start
+      const n = score < 5 ? 11 : 4, dx = -Math.sin(p.a)*p.dir, dy = Math.cos(p.a)*p.dir;
+      for (let i=1;i<=n;i++) circle(p.x + dx*(14+i*13), p.y + dy*(14+i*13), 2, "rgba(255,255,255,.55)");
+    }
+    const ang = p.flying ? Math.atan2(p.vy, p.vx) + Math.PI/2 : p.a + Math.PI/2;
+    hero(p.x, p.y, ang, p.flying);
+    if (shield > 0){ ctx.strokeStyle = "#6ad8ff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 22, 0, TAU); ctx.stroke(); }
+  }
+  for (const f of fx){
+    ctx.globalAlpha = Math.min(1, f.life*2);
+    if (f.text) label(f.text, Math.max(90, Math.min(W-90, f.x)), f.y, 16, f.color); else circle(f.x, f.y, 2.5, f.color);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+
+  if (state === "play"){
+    label(String(score), W/2, 46, 40, "#fff");
+    label("★ " + got, 16, 30, 17, "#ffc83d", "left");
+    label("Best " + save.best, W-16, 30, 14, "#c5e4ee", "right");
+    const on = [];
+    if (fever > 0) on.push("Fever " + Math.ceil(fever));
+    if (magnet > 0) on.push("Magnet " + Math.ceil(magnet));
+    if (slow > 0) on.push("Slow " + Math.ceil(slow));
+    label(on.join("  ·  "), W/2, 78, 13, "#7dffb2");
+  }
+}
+
+// ---------- Screens ----------
+function renderSkins(){
+  const box = $("skins"); box.innerHTML = "";
+  SKINS.forEach((s, i) => {
+    const b = document.createElement("button"), open = save.bank >= s.need;
+    b.className = save.skin === i ? "on" : "";
+    b.innerHTML = '<i style="background:' + s.suit + ';opacity:' + (open?1:0.3) + '"></i>' + (open ? s.name : "★ " + s.need);
+    b.onclick = () => { if (open){ save.skin = i; persist(); renderSkins(); } };
+    box.appendChild(b);
+  });
+}
+function renderMission(){
+  $("mission").textContent = "Daily mission: " + mission.text + (save.done ? " ✅" : " (" + Math.min(save.prog, mission.goal) + "/" + mission.goal + ")");
+}
+function showPanel(record){
+  $("title").textContent = record ? "🎉 New record!" : "Game over";
+  $("info").textContent = "Score " + score + " · Best " + save.best + " · ★ " + got + " · Total ★ " + save.bank;
+  $("start").textContent = "PLAY AGAIN";
+  renderSkins(); renderMission(); $("panel").classList.remove("hide");
+}
+function renderMute(){ $("mute").textContent = save.mute ? "🔇 Sound off" : "🔊 Sound on"; }
+
+$("start").addEventListener("click", () => {
+  unlockAudio(); resize(); reset(); state = "play"; lockUntil = performance.now() + 250;
+  $("panel").classList.add("hide");
+});
+$("mute").addEventListener("click", () => { save.mute = !save.mute; persist(); renderMute(); });
+
+// one handler for touch, mouse and pen
+function tap(){ if (state === "play" && performance.now() > lockUntil){ unlockAudio(); jump(); } }
+if (window.PointerEvent) cv.addEventListener("pointerdown", e => { e.preventDefault(); tap(); });
+else cv.addEventListener("touchstart", e => { e.preventDefault(); tap(); }, {passive:false});
+window.addEventListener("keydown", e => { if (e.code === "Space"){ e.preventDefault(); tap(); } });
+
+renderSkins(); renderMission(); renderMute();
+
+let last = performance.now();
+function loop(t){
+  const dt = Math.max(0, Math.min(0.033, (t - last)/1000)); last = t;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---------- Pi SDK: loaded asynchronously so it never blocks the game ----------
+const sdk = document.createElement("script");
+sdk.src = "https://sdk.minepi.com/pi-sdk.js";
+sdk.onload = async () => {
+  try {
+    const params = new URLSearchParams(location.search);
+    const sandboxParam = params.get("sandbox");
+    const sandbox = sandboxParam === "true" ||
+      (sandboxParam !== "false" && ["localhost", "127.0.0.1"].includes(location.hostname));
+    await window.Pi.init({ version: "2.0", sandbox });
+    // Username is only shown on screen; it is not stored or sent to our server.
+    const auth = await window.Pi.authenticate(["username"], () => {});
+    $("user").textContent = "Welcome, @" + auth.user.username + "!";
+  } catch(e){ console.warn(e); }
+};
+document.head.appendChild(sdk);
+</script>
 </body>
 </html>

@@ -1,38 +1,28 @@
-# PI ORBIT
+# Orbit Hopper
 
-PI ORBIT is a global browser arcade game with a 45-second mission, powerful enemies, bosses, collectibles, mission challenges, and Pi SDK integration hooks.
+Orbit Hopper is Claude's one-tap space arcade game. The Pi Orbit implementation has been replaced by this
+web app.
 
 ## Run locally
 
 ```powershell
-python server.py
+cd "C:\Users\user\Desktop\슬롯파이기본소득"
+python -m http.server 4173 --bind 127.0.0.1
 ```
 
-Open `http://localhost:4173/pi-orbit.html`.
+Open `http://127.0.0.1:4173/index.html?sandbox=true`.
 
-## GitHub Pages
+## Pi SDK
 
-The `docs/` directory is the Pages publishing directory. Pushes to `main` deploy it through `.github/workflows/pages.yml`.
+The app loads `https://sdk.minepi.com/pi-sdk.js` and performs Pi username authentication. Localhost and
+`?sandbox=true` select Pi Sandbox; other hosts use Mainnet mode unless `?sandbox=false` is supplied.
 
-## Pi integration
+## Project layout
 
-The app is designed for Pi Sandbox/Mainnet embedding. Pi SDK login and payment calls are integration demos; real payment approval and completion must be verified by trusted server-side code.
-
-For payment callbacks, run the included server with the Pi Platform API key supplied through the environment:
-
-```powershell
-$env:PI_API_KEY="your-server-api-key"
-python server.py
-```
-
-The frontend calls `/api/payments/{paymentId}/approve` and `/api/payments/{paymentId}/complete`.
-Do not place `PI_API_KEY` in frontend code or publish it to GitHub Pages. GitHub Pages is suitable for the static
-game, but payment verification requires a trusted hosted backend (or another deployed server) and an HTTPS origin.
-
-## Project files
-
-- `pi-orbit.html` - game page
-- `pi-orbit.css` - visual design
-- `pi-orbit.js` - gameplay and Pi SDK integration
-- `server.py` - local Pi Sandbox development server
+- `index.html` - Orbit Hopper application
+- `pi-orbit.html` - compatibility entry point
+- `privacy.html` - app privacy policy
+- `manifest.webmanifest` - PWA manifest
+- `icon-192.png`, `icon-512.png` - install icons
 - `docs/` - GitHub Pages build
+- `orbit-hopper-assets/`, `docs/orbit-hopper-assets/` - listing and preview assets
